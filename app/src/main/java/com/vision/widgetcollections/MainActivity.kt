@@ -13,6 +13,7 @@ import android.view.View
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
@@ -80,6 +81,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var seekLockZoom: SeekBar
     private lateinit var switchLockLightText: MaterialSwitch
     private lateinit var btnApplyLockScreen: TextView
+    private lateinit var contentScrollView: ScrollView
+    private lateinit var navTabs: List<Pair<TextView, LinearLayout>>
     private var selectedEmojiDate: LocalDate = LocalDate.now()
     private var pendingRelease: ReleaseInfo? = null
 
@@ -169,6 +172,15 @@ class MainActivity : AppCompatActivity() {
         seekLockZoom = findViewById(R.id.seekLockZoom)
         switchLockLightText = findViewById(R.id.switchLockLightText)
         btnApplyLockScreen = findViewById(R.id.btnApplyLockScreen)
+        contentScrollView = findViewById(R.id.contentScrollView)
+        navTabs = listOf(
+            findViewById<TextView>(R.id.navTabWidget) to findViewById(R.id.sectionWidget),
+            findViewById<TextView>(R.id.navTabConfig) to findViewById(R.id.sectionConfig),
+            findViewById<TextView>(R.id.navTabEmoji) to findViewById(R.id.sectionEmoji),
+            findViewById<TextView>(R.id.navTabLock) to findViewById(R.id.sectionLock),
+            findViewById<TextView>(R.id.navTabGuide) to findViewById(R.id.sectionGuide)
+        )
+        setupNavTabs()
 
         val initialConfig = WidgetPrefs.loadConfig(this)
         switchInvertColors.isChecked = initialConfig.invertColors
@@ -679,5 +691,22 @@ class MainActivity : AppCompatActivity() {
             row.addView(btnDel)
             emojiListContainer.addView(row)
         }
+    }
+
+    private fun setupNavTabs() {
+        navTabs.forEachIndexed { index, (tab, _) ->
+            tab.setOnClickListener { selectNavTab(index) }
+        }
+        selectNavTab(0)
+    }
+
+    private fun selectNavTab(selectedIndex: Int) {
+        navTabs.forEachIndexed { index, (tab, section) ->
+            val active = index == selectedIndex
+            section.visibility = if (active) View.VISIBLE else View.GONE
+            tab.setBackgroundResource(if (active) R.drawable.bg_pill_black else R.drawable.bg_pill_white)
+            tab.setTextColor(Color.parseColor(if (active) "#FFFFFF" else "#14151A"))
+        }
+        contentScrollView.scrollTo(0, 0)
     }
 }
