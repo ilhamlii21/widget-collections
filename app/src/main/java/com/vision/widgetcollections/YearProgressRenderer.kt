@@ -34,6 +34,20 @@ object YearProgressRenderer {
 
     private val headerDateFmt = DateTimeFormatter.ofPattern("EEE MMM d yyyy", Locale.ENGLISH)
 
+    private val monthNamesId = arrayOf(
+        "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+        "Jul", "Agu", "Sep", "Okt", "Nov", "Des"
+    )
+
+    fun dayOfWeekColor(dayOfWeek: DayOfWeek): Int = when (dayOfWeek) {
+        DayOfWeek.MONDAY -> Color.parseColor("#F97316")    // Senin: Oranye
+        DayOfWeek.TUESDAY -> Color.parseColor("#FACC15")   // Selasa: Kuning
+        DayOfWeek.WEDNESDAY -> Color.parseColor("#38BDF8") // Rabu: Biru Muda
+        DayOfWeek.THURSDAY -> Color.parseColor("#A855F7")  // Kamis: Ungu
+        DayOfWeek.FRIDAY -> Color.parseColor("#EC4899")    // Jumat: Pink
+        DayOfWeek.SATURDAY, DayOfWeek.SUNDAY -> Color.parseColor("#22C55E") // Sabtu & Minggu: Hijau
+    }
+
     fun computeStats(today: LocalDate = LocalDate.now()): YearStats {
         val totalDaysInYear = today.lengthOfYear()
         val dayOfYear = today.dayOfYear
@@ -43,7 +57,7 @@ object YearProgressRenderer {
         val monthDaysLeft = totalDaysInMonth - dayOfMonth
         val dayOfWeek = today.dayOfWeek.value
         val weekDaysLeft = DayOfWeek.SUNDAY.value - dayOfWeek
-        val monthName = today.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
+        val monthName = monthNamesId[(today.monthValue - 1).coerceIn(0, 11)]
 
         return YearStats(
             year = today.year,
@@ -100,17 +114,38 @@ object YearProgressRenderer {
             canvas.drawRoundRect(bgRect, 52f, 52f, borderPaint)
         }
 
-        // 2. Top Header (hidden in minimalGridOnly mode for Lock Screen)
+        // 2. Top Header: "2026 • Des" + dot warna hari (kiri) & 3 rasio (kanan)
+        val todayDayColor = dayOfWeekColor(today.dayOfWeek)
         var titleY = padY
         if (!minimalGridOnly) {
             val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
-                textSize = baseUnit * 0.056f
+                textSize = baseUnit * 0.054f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val monthSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#9CA3AF")
+                textSize = baseUnit * 0.044f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
             titleY = padY + titlePaint.textSize * 0.85f
-            canvas.drawText(stats.year.toString(), padX, titleY, titlePaint)
+            var tx = padX
+            tx = drawSegment(canvas, stats.year.toString(), tx, titleY, titlePaint)
+            tx = drawSegment(canvas, " • ${stats.monthName}", tx, titleY, monthSubPaint)
 
+            val dayDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = todayDayColor
+                style = Paint.Style.FILL
+            }
+            val dotR = baseUnit * 0.011f
+            val dotCy = titleY - titlePaint.textSize * 0.30f
+            canvas.drawCircle(tx + dotR * 2.2f, dotCy, dotR, dayDotPaint)
+
+            val weekNumPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = todayDayColor
+                textSize = baseUnit * 0.042f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
             val ratioNumPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.parseColor("#EF4444")
                 textSize = baseUnit * 0.042f
@@ -124,26 +159,26 @@ object YearProgressRenderer {
             val isRemaining = config.timeMode == TimeMode.REMAINING
             val ratios = if (isRemaining) {
                 listOf(
-                    "${stats.weekDaysLeft}" to "/7",
-                    "${stats.monthDaysLeft}" to "/${stats.totalDaysInMonth}",
-                    "${stats.yearDaysLeft}" to "/${stats.totalDaysInYear}"
+                    Triple("${stats.weekDaysLeft}", "/7", weekNumPaint),
+                    Triple("${stats.monthDaysLeft}", "/${stats.totalDaysInMonth}", ratioNumPaint),
+                    Triple("${stats.yearDaysLeft}", "/${stats.totalDaysInYear}", ratioNumPaint)
                 )
             } else {
                 listOf(
-                    "${stats.dayOfWeek}" to "/7",
-                    "${stats.dayOfMonth}" to "/${stats.totalDaysInMonth}",
-                    "${stats.dayOfYear}" to "/${stats.totalDaysInYear}"
+                    Triple("${stats.dayOfWeek}", "/7", weekNumPaint),
+                    Triple("${stats.dayOfMonth}", "/${stats.totalDaysInMonth}", ratioNumPaint),
+                    Triple("${stats.dayOfYear}", "/${stats.totalDaysInYear}", ratioNumPaint)
                 )
             }
 
             val ratioGap = baseUnit * 0.034f
-            val totalRatiosW = ratios.sumOf { (num, den) ->
-                (ratioNumPaint.measureText(num) + ratioDenPaint.measureText(den)).toDouble()
+            val totalRatiosW = ratios.sumOf { (num, den, numPaint) ->
+                (numPaint.measureText(num) + ratioDenPaint.measureText(den)).toDouble()
             }.toFloat() + ratioGap * (ratios.size - 1)
 
             var rx = widthPx - padX - totalRatiosW
-            ratios.forEachIndexed { index, (num, den) ->
-                rx = drawSegment(canvas, num, rx, titleY, ratioNumPaint)
+            ratios.forEachIndexed { index, (num, den, numPaint) ->
+                rx = drawSegment(canvas, num, rx, titleY, numPaint)
                 rx = drawSegment(canvas, den, rx, titleY, ratioDenPaint)
                 if (index < ratios.lastIndex) rx += ratioGap
             }
@@ -240,6 +275,21 @@ object YearProgressRenderer {
             textAlign = Paint.Align.CENTER
         }
 
+        val dayTextPaints = DayOfWeek.entries.associateWith { dow ->
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = dayOfWeekColor(dow)
+                textSize = dayTextSize
+                textAlign = Paint.Align.CENTER
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+        }
+        val dayDotPaints = DayOfWeek.entries.associateWith { dow ->
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = dayOfWeekColor(dow)
+                style = Paint.Style.FILL
+            }
+        }
+
         val jan1 = LocalDate.of(today.year, 1, 1)
         val radius = minOf(cellW, cellH) * 0.44f
         val invert = config.invertColors
@@ -254,9 +304,9 @@ object YearProgressRenderer {
 
             val isToday = date == today
             val isPast = date.isBefore(today)
-            val isWeekend = date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
             val hasEvent = date in eventDates
             val customEmoji = config.dateEmojis[date]
+            val isHighlightedDay = if (invert) isPast else !isPast
 
             if (!customEmoji.isNullOrBlank()) {
                 if (isToday) {
@@ -275,14 +325,8 @@ object YearProgressRenderer {
                             canvas.drawCircle(cx, cy, radius, todayCirclePaint)
                             todayTextPaint
                         }
-                        invert -> when {
-                            isPast && isWeekend -> weekendPaint
-                            isPast -> futurePaint
-                            else -> pastPaint
-                        }
-                        isWeekend && !isPast -> weekendPaint
-                        isPast -> pastPaint
-                        else -> futurePaint
+                        isHighlightedDay -> dayTextPaints[date.dayOfWeek] ?: futurePaint
+                        else -> pastPaint
                     }
                     val textBaseline = cy - (paintToUse.descent() + paintToUse.ascent()) / 2f
                     canvas.drawText(label, cx, textBaseline, paintToUse)
@@ -300,14 +344,8 @@ object YearProgressRenderer {
                     }
                     val dotPaint = when {
                         isToday -> if (invert) whiteFillPaint else todayCirclePaint
-                        invert -> when {
-                            isPast && isWeekend -> dotWeekendPaint
-                            isPast -> dotFuturePaint
-                            else -> dotPastPaint
-                        }
-                        isWeekend && !isPast -> dotWeekendPaint
-                        isPast -> dotPastPaint
-                        else -> dotFuturePaint
+                        isHighlightedDay -> dayDotPaints[date.dayOfWeek] ?: dotFuturePaint
+                        else -> dotPastPaint
                     }
                     canvas.drawCircle(cx, cy, dotR, dotPaint)
                     if (hasEvent) {
@@ -359,6 +397,10 @@ object YearProgressRenderer {
                 color = Color.parseColor("#3A3F4B")
                 style = Paint.Style.FILL
             }
+            val weekFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = todayDayColor
+                style = Paint.Style.FILL
+            }
             val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.parseColor("#22C55E")
                 style = Paint.Style.FILL
@@ -399,7 +441,7 @@ object YearProgressRenderer {
                 if (clamped > 0f) {
                     val fillRight = (barLeft + barWidth * clamped).coerceAtLeast(barLeft + barThickness)
                     val fillRect = RectF(barLeft, cy - barThickness / 2f, fillRight, cy + barThickness / 2f)
-                    canvas.drawRoundRect(fillRect, corner, corner, fillPaint)
+                    canvas.drawRoundRect(fillRect, corner, corner, if (index == 0) weekFillPaint else fillPaint)
                 }
             }
         }
