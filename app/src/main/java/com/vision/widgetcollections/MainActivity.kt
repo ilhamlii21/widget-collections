@@ -74,6 +74,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var seekLockOpacity: SeekBar
     private lateinit var tvLockPosLabel: TextView
     private lateinit var seekLockPos: SeekBar
+    private lateinit var tvLockHorizLabel: TextView
+    private lateinit var seekLockHoriz: SeekBar
+    private lateinit var tvLockZoomLabel: TextView
+    private lateinit var seekLockZoom: SeekBar
     private lateinit var switchLockLightText: MaterialSwitch
     private lateinit var btnApplyLockScreen: TextView
     private var selectedEmojiDate: LocalDate = LocalDate.now()
@@ -159,6 +163,10 @@ class MainActivity : AppCompatActivity() {
         seekLockOpacity = findViewById(R.id.seekLockOpacity)
         tvLockPosLabel = findViewById(R.id.tvLockPosLabel)
         seekLockPos = findViewById(R.id.seekLockPos)
+        tvLockHorizLabel = findViewById(R.id.tvLockHorizLabel)
+        seekLockHoriz = findViewById(R.id.seekLockHoriz)
+        tvLockZoomLabel = findViewById(R.id.tvLockZoomLabel)
+        seekLockZoom = findViewById(R.id.seekLockZoom)
         switchLockLightText = findViewById(R.id.switchLockLightText)
         btnApplyLockScreen = findViewById(R.id.btnApplyLockScreen)
 
@@ -170,6 +178,8 @@ class MainActivity : AppCompatActivity() {
         switchLockLightText.isChecked = initialConfig.lockLightText
         seekLockOpacity.progress = initialConfig.lockBgOpacity
         seekLockPos.progress = (initialConfig.lockVerticalPercent - 18).coerceIn(0, 40)
+        seekLockHoriz.progress = initialConfig.lockHorizontalPercent.coerceIn(0, 100)
+        seekLockZoom.progress = (initialConfig.lockScalePercent - 50).coerceIn(0, 50)
 
         chipGridNumbers.setOnClickListener {
             WidgetPrefs.setGridMode(this, GridMode.NUMBERS)
@@ -288,6 +298,28 @@ class MainActivity : AppCompatActivity() {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
                 if (fromUser) {
                     WidgetPrefs.setLockVerticalPercent(this@MainActivity, progress + 18)
+                    refreshLockPreviewOnly()
+                }
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+
+        seekLockHoriz.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    WidgetPrefs.setLockHorizontalPercent(this@MainActivity, progress)
+                    refreshLockPreviewOnly()
+                }
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+
+        seekLockZoom.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    WidgetPrefs.setLockScalePercent(this@MainActivity, progress + 50)
                     refreshLockPreviewOnly()
                 }
             }
@@ -552,7 +584,9 @@ class MainActivity : AppCompatActivity() {
         }
     ) {
         tvLockOpacityLabel.text = "Transparansi Kartu: ${config.lockBgOpacity}%"
-        tvLockPosLabel.text = "Posisi Vertikal: ${config.lockVerticalPercent}%"
+        tvLockPosLabel.text = "Posisi Atas - Bawah: ${config.lockVerticalPercent}%"
+        tvLockHorizLabel.text = "Posisi Kiri - Kanan: ${config.lockHorizontalPercent}%"
+        tvLockZoomLabel.text = "Ukuran (Zoom): ${config.lockScalePercent}%"
         ivLockPreview.setImageBitmap(
             LockScreenManager.renderLockScreenBitmap(
                 context = this,

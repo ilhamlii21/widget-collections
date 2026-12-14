@@ -80,8 +80,9 @@ object LockScreenManager {
         }
 
         // 2. Translucent Year Progress Widget Overlay
-        val widgetW = (widthPx * 0.86f).roundToInt().coerceAtLeast(360)
-        val widgetH = (widgetW * 0.86f).roundToInt().coerceAtLeast(320)
+        val scale = config.lockScalePercent.coerceIn(50, 100) / 100f
+        val widgetW = (widthPx * scale).roundToInt().coerceAtLeast(260)
+        val widgetH = (widgetW * 0.86f).roundToInt().coerceAtLeast(220)
         val alpha = (config.lockBgOpacity * 255f / 100f).roundToInt().coerceIn(0, 255)
 
         val widgetBmp = YearProgressRenderer.renderBitmap(
@@ -95,9 +96,11 @@ object LockScreenManager {
             lightText = config.lockLightText
         )
 
-        val left = (widthPx - widgetW) / 2f
+        val maxLeft = (widthPx - widgetW).coerceAtLeast(0)
+        val left = maxLeft * (config.lockHorizontalPercent.coerceIn(0, 100) / 100f)
+        val maxTop = (heightPx - widgetH - heightPx * 0.06f).coerceAtLeast(heightPx * 0.14f)
         val top = (heightPx * (config.lockVerticalPercent / 100f))
-            .coerceIn(heightPx * 0.14f, (heightPx - widgetH - heightPx * 0.08f).coerceAtLeast(0f))
+            .coerceIn(heightPx * 0.14f, maxTop)
 
         canvas.drawBitmap(widgetBmp, left, top, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         widgetBmp.recycle()

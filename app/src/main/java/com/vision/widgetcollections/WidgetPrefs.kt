@@ -24,6 +24,8 @@ data class WidgetConfig(
     val lockScreenEnabled: Boolean = false,
     val lockBgOpacity: Int = 45,
     val lockVerticalPercent: Int = 34,
+    val lockHorizontalPercent: Int = 50,
+    val lockScalePercent: Int = 86,
     val lockLightText: Boolean = true
 )
 
@@ -38,6 +40,8 @@ object WidgetPrefs {
     private const val KEY_LOCK_ENABLED = "lock_screen_enabled"
     private const val KEY_LOCK_OPACITY = "lock_bg_opacity"
     private const val KEY_LOCK_VERTICAL = "lock_vertical_percent"
+    private const val KEY_LOCK_HORIZONTAL = "lock_horizontal_percent"
+    private const val KEY_LOCK_SCALE = "lock_scale_percent"
     private const val KEY_LOCK_LIGHT_TEXT = "lock_light_text"
 
     private fun prefs(context: Context) =
@@ -84,8 +88,18 @@ object WidgetPrefs {
             lockScreenEnabled = p.getBoolean(KEY_LOCK_ENABLED, false),
             lockBgOpacity = p.getInt(KEY_LOCK_OPACITY, 45).coerceIn(0, 100),
             lockVerticalPercent = p.getInt(KEY_LOCK_VERTICAL, 34).coerceIn(18, 58),
+            lockHorizontalPercent = p.getInt(KEY_LOCK_HORIZONTAL, 50).coerceIn(0, 100),
+            lockScalePercent = p.getInt(KEY_LOCK_SCALE, 86).coerceIn(50, 100),
             lockLightText = p.getBoolean(KEY_LOCK_LIGHT_TEXT, true)
         )
+    }
+
+    fun setLockHorizontalPercent(context: Context, percent: Int) {
+        prefs(context).edit().putInt(KEY_LOCK_HORIZONTAL, percent.coerceIn(0, 100)).apply()
+    }
+
+    fun setLockScalePercent(context: Context, percent: Int) {
+        prefs(context).edit().putInt(KEY_LOCK_SCALE, percent.coerceIn(50, 100)).apply()
     }
 
     fun setLockLightText(context: Context, enabled: Boolean) {

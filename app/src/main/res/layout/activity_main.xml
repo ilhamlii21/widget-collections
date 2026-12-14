@@ -775,7 +775,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Posisi Vertikal: 34%"
+                    android:text="Posisi Atas - Bawah: 34%"
                     android:textColor="#14151A"
                     android:textSize="12sp"
                     android:textStyle="bold" />
@@ -786,6 +786,40 @@
                     android:layout_height="wrap_content"
                     android:max="40"
                     android:progress="16" />
+
+                <TextView
+                    android:id="@+id/tvLockHorizLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Posisi Kiri - Kanan: 50%"
+                    android:textColor="#14151A"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <SeekBar
+                    android:id="@+id/seekLockHoriz"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="100"
+                    android:progress="50" />
+
+                <TextView
+                    android:id="@+id/tvLockZoomLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Ukuran (Zoom): 86%"
+                    android:textColor="#14151A"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <SeekBar
+                    android:id="@+id/seekLockZoom"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="50"
+                    android:progress="36" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
