@@ -23,6 +23,9 @@ class YearWidgetProvider : AppWidgetProvider() {
             if (ids.isNotEmpty()) {
                 onUpdate(context, mgr, ids)
             }
+            if (WidgetPrefs.loadConfig(context).lockScreenEnabled) {
+                Thread { LockScreenManager.applyToLockScreen(context.applicationContext) }.start()
+            }
         }
     }
 

@@ -68,7 +68,8 @@ object YearProgressRenderer {
         heightPx: Int = 880,
         today: LocalDate = LocalDate.now(),
         config: WidgetConfig = WidgetConfig(),
-        eventDates: Set<LocalDate> = emptySet()
+        eventDates: Set<LocalDate> = emptySet(),
+        cardAlpha: Int = 235
     ): Bitmap {
         val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -78,20 +79,24 @@ object YearProgressRenderer {
         val padY = minOf(widthPx, heightPx) * 0.048f
         val baseUnit = minOf(widthPx, heightPx)
 
-        // 1. Dark rounded glass background
+        // 1. Dark rounded glass background (supports custom alpha for Lock Screen overlay)
         val bgRect = RectF(2f, 2f, widthPx - 2f, heightPx - 2f)
+        val clampedAlpha = cardAlpha.coerceIn(0, 255)
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#EB121318")
+            color = Color.argb(clampedAlpha, 18, 19, 24)
             style = Paint.Style.FILL
         }
         canvas.drawRoundRect(bgRect, 52f, 52f, bgPaint)
 
+        val borderAlpha = if (clampedAlpha < 20) 0 else (clampedAlpha * 0.22f).toInt().coerceIn(28, 64)
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#29FFFFFF")
+            color = Color.argb(borderAlpha, 255, 255, 255)
             style = Paint.Style.STROKE
             strokeWidth = 2f
         }
-        canvas.drawRoundRect(bgRect, 52f, 52f, borderPaint)
+        if (borderAlpha > 0) {
+            canvas.drawRoundRect(bgRect, 52f, 52f, borderPaint)
+        }
 
         // 2. Top Header: Tahun dinamis (kiri) & 3 rasio Minggu / Bulan / Tahun (kanan)
         val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

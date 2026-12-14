@@ -20,7 +20,10 @@ data class WidgetConfig(
     val calendarSyncEnabled: Boolean = false,
     val invertColors: Boolean = false,
     val heatmapLevels: Map<LocalDate, Int> = emptyMap(),
-    val dateEmojis: Map<LocalDate, String> = emptyMap()
+    val dateEmojis: Map<LocalDate, String> = emptyMap(),
+    val lockScreenEnabled: Boolean = false,
+    val lockBgOpacity: Int = 45,
+    val lockVerticalPercent: Int = 34
 )
 
 object WidgetPrefs {
@@ -31,6 +34,9 @@ object WidgetPrefs {
     private const val KEY_INVERT_COLORS = "invert_colors"
     private const val KEY_HEATMAP_PREFIX = "heatmap_"
     private const val KEY_EMOJI_PREFIX = "emoji_"
+    private const val KEY_LOCK_ENABLED = "lock_screen_enabled"
+    private const val KEY_LOCK_OPACITY = "lock_bg_opacity"
+    private const val KEY_LOCK_VERTICAL = "lock_vertical_percent"
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -72,8 +78,23 @@ object WidgetPrefs {
             calendarSyncEnabled = calendarSync,
             invertColors = invertColors,
             heatmapLevels = heatmap,
-            dateEmojis = emojis.toSortedMap()
+            dateEmojis = emojis.toSortedMap(),
+            lockScreenEnabled = p.getBoolean(KEY_LOCK_ENABLED, false),
+            lockBgOpacity = p.getInt(KEY_LOCK_OPACITY, 45).coerceIn(0, 100),
+            lockVerticalPercent = p.getInt(KEY_LOCK_VERTICAL, 34).coerceIn(18, 58)
         )
+    }
+
+    fun setLockScreenEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_LOCK_ENABLED, enabled).apply()
+    }
+
+    fun setLockBgOpacity(context: Context, opacity: Int) {
+        prefs(context).edit().putInt(KEY_LOCK_OPACITY, opacity.coerceIn(0, 100)).apply()
+    }
+
+    fun setLockVerticalPercent(context: Context, percent: Int) {
+        prefs(context).edit().putInt(KEY_LOCK_VERTICAL, percent.coerceIn(18, 58)).apply()
     }
 
     fun setDateEmoji(context: Context, date: LocalDate, emoji: String) {

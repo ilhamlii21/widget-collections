@@ -13,8 +13,10 @@ import android.view.View
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
@@ -63,8 +65,32 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnSaveEmoji: TextView
     private lateinit var quickEmojiContainer: LinearLayout
     private lateinit var emojiListContainer: LinearLayout
+    private lateinit var switchLockScreen: MaterialSwitch
+    private lateinit var lockScreenControls: LinearLayout
+    private lateinit var ivLockPreview: ImageView
+    private lateinit var btnPickLockPhoto: TextView
+    private lateinit var btnResetLockPhoto: TextView
+    private lateinit var tvLockOpacityLabel: TextView
+    private lateinit var seekLockOpacity: SeekBar
+    private lateinit var tvLockPosLabel: TextView
+    private lateinit var seekLockPos: SeekBar
+    private lateinit var btnApplyLockScreen: TextView
     private var selectedEmojiDate: LocalDate = LocalDate.now()
     private var pendingRelease: ReleaseInfo? = null
+
+    private val pickLockPhotoLauncher = registerForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            val saved = LockScreenManager.saveBackgroundFromUri(this, uri)
+            if (saved) {
+                Toast.makeText(this, "Foto Lock Screen disimpan", Toast.LENGTH_SHORT).show()
+                refreshAll()
+            } else {
+                Toast.makeText(this, "Gagal membaca foto", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     private val requestCalendarPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -123,11 +149,24 @@ class MainActivity : AppCompatActivity() {
         btnSaveEmoji = findViewById(R.id.btnSaveEmoji)
         quickEmojiContainer = findViewById(R.id.quickEmojiContainer)
         emojiListContainer = findViewById(R.id.emojiListContainer)
+        switchLockScreen = findViewById(R.id.switchLockScreen)
+        lockScreenControls = findViewById(R.id.lockScreenControls)
+        ivLockPreview = findViewById(R.id.ivLockPreview)
+        btnPickLockPhoto = findViewById(R.id.btnPickLockPhoto)
+        btnResetLockPhoto = findViewById(R.id.btnResetLockPhoto)
+        tvLockOpacityLabel = findViewById(R.id.tvLockOpacityLabel)
+        seekLockOpacity = findViewById(R.id.seekLockOpacity)
+        tvLockPosLabel = findViewById(R.id.tvLockPosLabel)
+        seekLockPos = findViewById(R.id.seekLockPos)
+        btnApplyLockScreen = findViewById(R.id.btnApplyLockScreen)
 
         val initialConfig = WidgetPrefs.loadConfig(this)
         switchInvertColors.isChecked = initialConfig.invertColors
         switchCalendarSync.isChecked =
             initialConfig.calendarSyncEnabled && CalendarRepository.hasCalendarPermission(this)
+        switchLockScreen.isChecked = initialConfig.lockScreenEnabled
+        seekLockOpacity.progress = initialConfig.lockBgOpacity
+        seekLockPos.progress = (initialConfig.lockVerticalPercent - 18).coerceIn(0, 40)
 
         chipGridNumbers.setOnClickListener {
             WidgetPrefs.setGridMode(this, GridMode.NUMBERS)
@@ -207,6 +246,62 @@ class MainActivity : AppCompatActivity() {
             etEmojiInput.setText("")
             Toast.makeText(this, "Emoji $emoji disimpan untuk $selectedEmojiDate", Toast.LENGTH_SHORT).show()
             refreshAll()
+        }
+
+        switchLockScreen.setOnCheckedChangeListener { _, isChecked ->
+            WidgetPrefs.setLockScreenEnabled(this, isChecked)
+            refreshAll()
+        }
+
+        btnPickLockPhoto.setOnClickListener {
+            pickLockPhotoLauncher.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            )
+        }
+
+        btnResetLockPhoto.setOnClickListener {
+            LockScreenManager.clearBackground(this)
+            Toast.makeText(this, "Background dikembalikan ke hitam polos", Toast.LENGTH_SHORT).show()
+            refreshAll()
+        }
+
+        seekLockOpacity.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    WidgetPrefs.setLockBgOpacity(this@MainActivity, progress)
+                    refreshLockPreviewOnly()
+                }
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+
+        seekLockPos.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    WidgetPrefs.setLockVerticalPercent(this@MainActivity, progress + 18)
+                    refreshLockPreviewOnly()
+                }
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+
+        btnApplyLockScreen.setOnClickListener {
+            btnApplyLockScreen.isEnabled = false
+            btnApplyLockScreen.text = "Memasang..."
+            Thread {
+                val ok = LockScreenManager.applyToLockScreen(applicationContext)
+                runOnUiThread {
+                    btnApplyLockScreen.isEnabled = true
+                    btnApplyLockScreen.text = "Pasang ke Lock Screen Sekarang"
+                    Toast.makeText(
+                        this,
+                        if (ok) "Lock Screen berhasil diperbarui!" else "Gagal memasang Lock Screen",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }.start()
         }
 
         btnCheckUpdate.setOnClickListener {
@@ -320,6 +415,12 @@ class MainActivity : AppCompatActivity() {
         // Update Saved Emoji Dates list
         renderEmojiList(config.dateEmojis)
 
+        // Update Lock Screen section
+        lockScreenControls.visibility = if (config.lockScreenEnabled) View.VISIBLE else View.GONE
+        if (config.lockScreenEnabled) {
+            refreshLockPreviewOnly(config, eventDates)
+        }
+
         // Heatmap card & calendar subtitle
         val todayLevel = WidgetPrefs.getHeatmapToday(this, today)
         tvHeatmapStatus.text = "Level $todayLevel / 4 hari ini • Tap untuk catat"
@@ -432,6 +533,27 @@ class MainActivity : AppCompatActivity() {
     private fun updateSelectedEmojiDateLabel() {
         val fmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
         btnPickEmojiDate.text = selectedEmojiDate.format(fmt)
+    }
+
+    private fun refreshLockPreviewOnly(
+        config: WidgetConfig = WidgetPrefs.loadConfig(this),
+        eventDates: Set<LocalDate> = if (config.calendarSyncEnabled) {
+            CalendarRepository.getEventDatesForYear(this)
+        } else {
+            emptySet()
+        }
+    ) {
+        tvLockOpacityLabel.text = "Transparansi Kartu: ${config.lockBgOpacity}%"
+        tvLockPosLabel.text = "Posisi Vertikal: ${config.lockVerticalPercent}%"
+        ivLockPreview.setImageBitmap(
+            LockScreenManager.renderLockScreenBitmap(
+                context = this,
+                widthPx = 540,
+                heightPx = 960,
+                config = config,
+                eventDates = eventDates
+            )
+        )
     }
 
     private fun setupQuickEmojiChips() {
