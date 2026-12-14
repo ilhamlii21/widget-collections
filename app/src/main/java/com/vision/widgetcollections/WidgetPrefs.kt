@@ -1,0 +1,100 @@
+package com.vision.widgetcollections
+
+import android.content.Context
+import java.time.LocalDate
+
+enum class GridMode {
+    NUMBERS,
+    DOTS,
+    HEATMAP
+}
+
+enum class TimeMode {
+    PASSED,
+    REMAINING
+}
+
+data class WidgetConfig(
+    val gridMode: GridMode = GridMode.NUMBERS,
+    val timeMode: TimeMode = TimeMode.PASSED,
+    val calendarSyncEnabled: Boolean = false,
+    val invertColors: Boolean = false,
+    val heatmapLevels: Map<LocalDate, Int> = emptyMap()
+)
+
+object WidgetPrefs {
+    private const val PREFS_NAME = "widget_collections_prefs"
+    private const val KEY_GRID_MODE = "grid_mode"
+    private const val KEY_TIME_MODE = "time_mode"
+    private const val KEY_CALENDAR_SYNC = "calendar_sync_enabled"
+    private const val KEY_INVERT_COLORS = "invert_colors"
+    private const val KEY_HEATMAP_PREFIX = "heatmap_"
+
+    private fun prefs(context: Context) =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun loadConfig(context: Context, year: Int = LocalDate.now().year): WidgetConfig {
+        val p = prefs(context)
+        val gridMode = runCatching {
+            GridMode.valueOf(p.getString(KEY_GRID_MODE, GridMode.NUMBERS.name) ?: GridMode.NUMBERS.name)
+        }.getOrDefault(GridMode.NUMBERS)
+
+        val timeMode = runCatching {
+            TimeMode.valueOf(p.getString(KEY_TIME_MODE, TimeMode.PASSED.name) ?: TimeMode.PASSED.name)
+        }.getOrDefault(TimeMode.PASSED)
+
+        val calendarSync = p.getBoolean(KEY_CALENDAR_SYNC, false)
+        val invertColors = p.getBoolean(KEY_INVERT_COLORS, false)
+
+        val yearPrefix = "$KEY_HEATMAP_PREFIX$year-"
+        val heatmap = mutableMapOf<LocalDate, Int>()
+        for ((key, value) in p.all) {
+            if (key.startsWith(yearPrefix) && value is Int && value > 0) {
+                val dateStr = key.removePrefix(KEY_HEATMAP_PREFIX)
+                runCatching { LocalDate.parse(dateStr) }.getOrNull()?.let { date ->
+                    heatmap[date] = value.coerceIn(1, 4)
+                }
+            }
+        }
+
+        return WidgetConfig(
+            gridMode = gridMode,
+            timeMode = timeMode,
+            calendarSyncEnabled = calendarSync,
+            invertColors = invertColors,
+            heatmapLevels = heatmap
+        )
+    }
+
+    fun setGridMode(context: Context, mode: GridMode) {
+        prefs(context).edit().putString(KEY_GRID_MODE, mode.name).apply()
+    }
+
+    fun setTimeMode(context: Context, mode: TimeMode) {
+        prefs(context).edit().putString(KEY_TIME_MODE, mode.name).apply()
+    }
+
+    fun setCalendarSyncEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_CALENDAR_SYNC, enabled).apply()
+    }
+
+    fun setInvertColors(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_INVERT_COLORS, enabled).apply()
+    }
+
+    fun incrementHeatmapToday(context: Context, today: LocalDate = LocalDate.now()): Int {
+        val p = prefs(context)
+        val key = "$KEY_HEATMAP_PREFIX$today"
+        val next = (p.getInt(key, 0) + 1).let { if (it > 4) 0 else it }
+        if (next == 0) {
+            p.edit().remove(key).apply()
+        } else {
+            p.edit().putInt(key, next).apply()
+        }
+        return next
+    }
+
+    fun getHeatmapToday(context: Context, today: LocalDate = LocalDate.now()): Int {
+        return prefs(context).getInt("$KEY_HEATMAP_PREFIX$today", 0).coerceIn(0, 4)
+    }
+}

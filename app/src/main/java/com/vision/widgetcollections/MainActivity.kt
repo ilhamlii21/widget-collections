@@ -1,0 +1,387 @@
+package com.vision.widgetcollections
+
+import android.Manifest
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import com.google.android.material.materialswitch.MaterialSwitch
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
+import java.time.temporal.TemporalAdjusters
+import java.util.Locale
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var tvGreeting: TextView
+    private lateinit var tvDateSub: TextView
+    private lateinit var tvHeroSub: TextView
+    private lateinit var tvBadgeVersion: TextView
+    private lateinit var ivPreview: ImageView
+    private lateinit var tvStatWeek: TextView
+    private lateinit var tvStatMonth: TextView
+    private lateinit var tvStatMonthLabel: TextView
+    private lateinit var tvStatYear: TextView
+    private lateinit var tvCalendarCount: TextView
+    private lateinit var weekStripContainer: LinearLayout
+
+    private lateinit var chipGridNumbers: TextView
+    private lateinit var chipGridDots: TextView
+    private lateinit var chipGridHeatmap: TextView
+    private lateinit var chipTimePassed: TextView
+    private lateinit var chipTimeRemaining: TextView
+
+    private lateinit var switchInvertColors: MaterialSwitch
+    private lateinit var switchCalendarSync: MaterialSwitch
+    private lateinit var tvCalendarSubtitle: TextView
+    private lateinit var tvHeatmapStatus: TextView
+    private lateinit var btnLogHeatmap: TextView
+    private lateinit var btnRefreshWidget: TextView
+    private lateinit var cardUpdateBanner: LinearLayout
+    private lateinit var tvUpdateTitle: TextView
+    private lateinit var tvUpdateDesc: TextView
+    private lateinit var btnDownloadUpdate: TextView
+    private lateinit var btnCheckUpdate: TextView
+    private var pendingRelease: ReleaseInfo? = null
+
+    private val requestCalendarPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            WidgetPrefs.setCalendarSyncEnabled(this, true)
+            switchCalendarSync.isChecked = true
+            refreshAll()
+        } else {
+            WidgetPrefs.setCalendarSyncEnabled(this, false)
+            switchCalendarSync.isChecked = false
+            Toast.makeText(this, "Izin kalender ditolak", Toast.LENGTH_SHORT).show()
+            refreshAll()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = Color.TRANSPARENT
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
+
+        setContentView(R.layout.activity_main)
+
+        tvGreeting = findViewById(R.id.tvGreeting)
+        tvDateSub = findViewById(R.id.tvDateSub)
+        tvHeroSub = findViewById(R.id.tvHeroSub)
+        tvBadgeVersion = findViewById(R.id.tvBadgeVersion)
+        ivPreview = findViewById(R.id.ivPreview)
+        tvStatWeek = findViewById(R.id.tvStatWeek)
+        tvStatMonth = findViewById(R.id.tvStatMonth)
+        tvStatMonthLabel = findViewById(R.id.tvStatMonthLabel)
+        tvStatYear = findViewById(R.id.tvStatYear)
+        tvCalendarCount = findViewById(R.id.tvCalendarCount)
+        weekStripContainer = findViewById(R.id.weekStripContainer)
+
+        chipGridNumbers = findViewById(R.id.chipGridNumbers)
+        chipGridDots = findViewById(R.id.chipGridDots)
+        chipGridHeatmap = findViewById(R.id.chipGridHeatmap)
+        chipTimePassed = findViewById(R.id.chipTimePassed)
+        chipTimeRemaining = findViewById(R.id.chipTimeRemaining)
+
+        switchInvertColors = findViewById(R.id.switchInvertColors)
+        switchCalendarSync = findViewById(R.id.switchCalendarSync)
+        tvCalendarSubtitle = findViewById(R.id.tvCalendarSubtitle)
+        tvHeatmapStatus = findViewById(R.id.tvHeatmapStatus)
+        btnLogHeatmap = findViewById(R.id.btnLogHeatmap)
+        btnRefreshWidget = findViewById(R.id.btnRefreshWidget)
+        cardUpdateBanner = findViewById(R.id.cardUpdateBanner)
+        tvUpdateTitle = findViewById(R.id.tvUpdateTitle)
+        tvUpdateDesc = findViewById(R.id.tvUpdateDesc)
+        btnDownloadUpdate = findViewById(R.id.btnDownloadUpdate)
+        btnCheckUpdate = findViewById(R.id.btnCheckUpdate)
+
+        val initialConfig = WidgetPrefs.loadConfig(this)
+        switchInvertColors.isChecked = initialConfig.invertColors
+        switchCalendarSync.isChecked =
+            initialConfig.calendarSyncEnabled && CalendarRepository.hasCalendarPermission(this)
+
+        chipGridNumbers.setOnClickListener {
+            WidgetPrefs.setGridMode(this, GridMode.NUMBERS)
+            refreshAll()
+        }
+        chipGridDots.setOnClickListener {
+            WidgetPrefs.setGridMode(this, GridMode.DOTS)
+            refreshAll()
+        }
+        chipGridHeatmap.setOnClickListener {
+            WidgetPrefs.setGridMode(this, GridMode.HEATMAP)
+            refreshAll()
+        }
+
+        chipTimePassed.setOnClickListener {
+            WidgetPrefs.setTimeMode(this, TimeMode.PASSED)
+            refreshAll()
+        }
+        chipTimeRemaining.setOnClickListener {
+            WidgetPrefs.setTimeMode(this, TimeMode.REMAINING)
+            refreshAll()
+        }
+
+        switchInvertColors.setOnCheckedChangeListener { _, isChecked ->
+            WidgetPrefs.setInvertColors(this, isChecked)
+            refreshAll()
+        }
+
+        switchCalendarSync.setOnCheckedChangeListener { _, isChecked ->
+            if (isChecked) {
+                if (CalendarRepository.hasCalendarPermission(this)) {
+                    WidgetPrefs.setCalendarSyncEnabled(this, true)
+                    refreshAll()
+                } else {
+                    requestCalendarPermission.launch(Manifest.permission.READ_CALENDAR)
+                }
+            } else {
+                WidgetPrefs.setCalendarSyncEnabled(this, false)
+                refreshAll()
+            }
+        }
+
+        btnLogHeatmap.setOnClickListener {
+            val newLevel = WidgetPrefs.incrementHeatmapToday(this)
+            Toast.makeText(this, "Heatmap hari ini: Level $newLevel/4", Toast.LENGTH_SHORT).show()
+            refreshAll()
+        }
+
+        btnRefreshWidget.setOnClickListener {
+            refreshAll()
+            Toast.makeText(this, "Widget disinkronkan", Toast.LENGTH_SHORT).show()
+        }
+
+        btnCheckUpdate.setOnClickListener {
+            checkGithubUpdates(manual = true)
+        }
+
+        btnDownloadUpdate.setOnClickListener {
+            val release = pendingRelease ?: return@setOnClickListener
+            btnDownloadUpdate.isEnabled = false
+            btnDownloadUpdate.text = "0%"
+            UpdateChecker.downloadAndInstall(
+                context = this,
+                release = release,
+                onProgress = { pct -> btnDownloadUpdate.text = "$pct%" },
+                onComplete = {
+                    btnDownloadUpdate.isEnabled = true
+                    btnDownloadUpdate.text = "Install"
+                },
+                onError = { err ->
+                    btnDownloadUpdate.isEnabled = true
+                    btnDownloadUpdate.text = "Update"
+                    Toast.makeText(this, err, Toast.LENGTH_LONG).show()
+                }
+            )
+        }
+
+        refreshAll()
+        checkGithubUpdates(manual = false)
+    }
+
+    private fun checkGithubUpdates(manual: Boolean) {
+        if (manual) {
+            btnCheckUpdate.text = "Mengecek..."
+            btnCheckUpdate.isEnabled = false
+        }
+        UpdateChecker.checkForUpdate(
+            onResult = { release ->
+                btnCheckUpdate.text = "Cek Update"
+                btnCheckUpdate.isEnabled = true
+                if (release != null) {
+                    pendingRelease = release
+                    cardUpdateBanner.visibility = View.VISIBLE
+                    tvUpdateTitle.text = "Update v${release.versionName} tersedia"
+                    tvUpdateDesc.text = release.notes.ifBlank {
+                        "Tap Update untuk mengunduh & memasang versi terbaru."
+                    }.lineSequence().firstOrNull().orEmpty()
+                } else {
+                    pendingRelease = null
+                    cardUpdateBanner.visibility = View.GONE
+                    if (manual) {
+                        Toast.makeText(this, "Sudah versi terbaru (v${BuildConfig.VERSION_NAME})", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+            onError = { err ->
+                btnCheckUpdate.text = "Cek Update"
+                btnCheckUpdate.isEnabled = true
+                if (manual) {
+                    Toast.makeText(this, "Gagal cek update: $err", Toast.LENGTH_SHORT).show()
+                }
+            }
+        )
+    }
+
+    private fun refreshAll() {
+        val today = LocalDate.now()
+        val stats = YearProgressRenderer.computeStats(today)
+        val config = WidgetPrefs.loadConfig(this, today.year)
+        val eventDates = if (config.calendarSyncEnabled) {
+            CalendarRepository.getEventDatesForYear(this, today.year)
+        } else {
+            emptySet()
+        }
+
+        // Greeting & header text
+        val hour = LocalTime.now().hour
+        tvGreeting.text = when (hour) {
+            in 4..11 -> "Good Morning"
+            in 12..17 -> "Good Afternoon"
+            else -> "Good Evening"
+        }
+        val dateFmt = DateTimeFormatter.ofPattern("EEE, MMM d • yyyy", Locale.ENGLISH)
+        tvDateSub.text = today.format(dateFmt)
+        tvHeroSub.text = "${stats.dayOfYear} days passed • ${stats.yearDaysLeft} days left in ${stats.year}"
+        tvBadgeVersion.text = "v${BuildConfig.VERSION_NAME}"
+
+        // Live preview bitmap
+        ivPreview.setImageBitmap(
+            YearProgressRenderer.renderBitmap(
+                config = config,
+                eventDates = eventDates
+            )
+        )
+
+        // Hero stat pills
+        val isRemaining = config.timeMode == TimeMode.REMAINING
+        tvStatWeek.text = "${if (isRemaining) 100 - stats.weekPercent else stats.weekPercent}%"
+        tvStatMonth.text = "${if (isRemaining) 100 - stats.monthPercent else stats.monthPercent}%"
+        tvStatMonthLabel.text = stats.monthName
+        tvStatYear.text = "${if (isRemaining) 100 - stats.yearPercent else stats.yearPercent}%"
+
+        // Update Week Strip
+        renderWeekStrip(today, eventDates)
+
+        // Update Grid Style chips
+        updateGridChips(config.gridMode)
+
+        // Update Time Mode chips
+        updateTimeChips(config.timeMode)
+
+        // Heatmap card & calendar subtitle
+        val todayLevel = WidgetPrefs.getHeatmapToday(this, today)
+        tvHeatmapStatus.text = "Level $todayLevel / 4 hari ini • Tap untuk catat"
+        tvCalendarSubtitle.text = if (config.calendarSyncEnabled) {
+            "Aktif • ${eventDates.size} hari dengan jadwal di ${stats.year}"
+        } else {
+            "Tandai tanggal yang ada jadwal dengan titik biru"
+        }
+        tvCalendarCount.text = if (config.calendarSyncEnabled) {
+            "${eventDates.size} events"
+        } else {
+            "Week ${stats.dayOfWeek}/7"
+        }
+
+        // Push update to Home Screen widgets
+        val mgr = AppWidgetManager.getInstance(this)
+        val ids = mgr.getAppWidgetIds(ComponentName(this, YearWidgetProvider::class.java))
+        if (ids.isNotEmpty()) {
+            sendBroadcast(
+                Intent(this, YearWidgetProvider::class.java).apply {
+                    action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+                }
+            )
+        }
+    }
+
+    private fun renderWeekStrip(today: LocalDate, eventDates: Set<LocalDate>) {
+        weekStripContainer.removeAllViews()
+        val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val density = resources.displayMetrics.density
+
+        for (i in 0 until 7) {
+            val date = monday.plusDays(i.toLong())
+            val isToday = date == today
+            val hasEvent = date in eventDates
+
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setBackgroundResource(if (isToday) R.drawable.bg_day_today else R.drawable.bg_day_normal)
+                val padV = (10 * density).toInt()
+                setPadding(0, padV, 0, padV)
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1f
+                ).apply {
+                    if (i < 6) marginEnd = (6 * density).toInt()
+                }
+            }
+
+            val tvDow = TextView(this).apply {
+                text = if (isToday) "Today" else date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)
+                textSize = 10f
+                setTextColor(if (isToday) Color.parseColor("#D1D5DB") else Color.parseColor("#6B7280"))
+                gravity = Gravity.CENTER
+            }
+
+            val tvDay = TextView(this).apply {
+                text = date.dayOfMonth.toString()
+                textSize = 15f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(if (isToday) Color.WHITE else Color.parseColor("#14151A"))
+                gravity = Gravity.CENTER
+                setPadding(0, (3 * density).toInt(), 0, (2 * density).toInt())
+            }
+
+            val tvDot = TextView(this).apply {
+                text = if (isToday || hasEvent) "●" else ""
+                textSize = 8f
+                setTextColor(
+                    when {
+                        isToday -> Color.parseColor("#FF5A1F")
+                        hasEvent -> Color.parseColor("#38BDF8")
+                        else -> Color.TRANSPARENT
+                    }
+                )
+                gravity = Gravity.CENTER
+            }
+
+            card.addView(tvDow)
+            card.addView(tvDay)
+            card.addView(tvDot)
+            weekStripContainer.addView(card)
+        }
+    }
+
+    private fun updateGridChips(mode: GridMode) {
+        val pairs = listOf(
+            chipGridNumbers to (mode == GridMode.NUMBERS),
+            chipGridDots to (mode == GridMode.DOTS),
+            chipGridHeatmap to (mode == GridMode.HEATMAP)
+        )
+        for ((chip, active) in pairs) {
+            chip.setBackgroundResource(if (active) R.drawable.bg_pill_lime else R.drawable.bg_pill_white)
+            chip.setTextColor(Color.parseColor("#14151A"))
+        }
+    }
+
+    private fun updateTimeChips(mode: TimeMode) {
+        val passedActive = mode == TimeMode.PASSED
+        chipTimePassed.setBackgroundResource(if (passedActive) R.drawable.bg_pill_black else R.drawable.bg_pill_white)
+        chipTimePassed.setTextColor(if (passedActive) Color.WHITE else Color.parseColor("#14151A"))
+
+        chipTimeRemaining.setBackgroundResource(if (!passedActive) R.drawable.bg_pill_black else R.drawable.bg_pill_white)
+        chipTimeRemaining.setTextColor(if (!passedActive) Color.WHITE else Color.parseColor("#14151A"))
+    }
+}
