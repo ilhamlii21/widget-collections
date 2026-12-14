@@ -1,5 +1,7 @@
 # Widget Collections (Android)
 
+![Widget Collections Preview](assets/preview.jpg)
+
 Aplikasi widget Android minimalis untuk memantau progres waktu dalam **1 Tahun, 1 Bulan, dan 1 Minggu** langsung dari Home Screen.
 
 [![Download Latest APK](https://img.shields.io/badge/Download-Latest%20APK-22C55E?style=for-the-badge&logo=android&logoColor=white)](https://github.com/ilhamlii21/widget-collections/releases/latest)
