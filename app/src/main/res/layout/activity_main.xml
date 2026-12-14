@@ -871,6 +871,33 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- Calendar Reading Guide Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_card_white"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Cara Membaca Kalender"
+                android:textColor="#14151A"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:lineSpacingExtra="4dp"
+                android:text="• Header (2026 • Des ●): Tahun &amp; bulan berjalan, titik warna menandakan hari ini.\n• Angka Kanan (1/7 • 14/31 • 348/365): Progres Minggu / Bulan / Tahun.\n• Warna Blok Hari Ini: Sen (Oranye), Sel (Kuning), Rab (Biru), Kam (Ungu), Jum (Pink), Sab–Min (Hijau).\n• Grid Kalender: Hijau = akhir pekan, titik biru = jadwal kalender, emoji = tanggal spesial.\n• 3 Bar Bawah: Persentase Minggu, Bulan, dan Tahun."
+                android:textColor="#6B7280"
+                android:textSize="12sp" />
+        </LinearLayout>
+
         <!-- Setup Guide & App Update Card -->
         <LinearLayout
             android:layout_width="match_parent"

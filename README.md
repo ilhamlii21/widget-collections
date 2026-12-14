@@ -45,6 +45,30 @@ Aplikasi widget Android minimalis untuk memantau progres waktu dalam **1 Tahun, 
 
 ---
 
+## Cara Membaca Kalender Widget
+
+- **Header Kiri (`2026 • Des ●`):** Menampilkan tahun dan bulan berjalan. Titik warna di kanan menunjukkan kode warna hari ini.
+- **Header Kanan (`1/7  14/31  348/365`):**
+  - `1/7` → Hari ke- dalam minggu ini (Senin = 1 sampai Minggu = 7).
+  - `14/31` → Tanggal hari ini dari total hari di bulan berjalan.
+  - `348/365` → Hari ke- dalam setahun (`366` pada tahun kabisat).
+- **Kode Warna Blok Hari Ini (Senin – Minggu):**
+  - 🟠 **Senin:** Oranye
+  - 🟡 **Selasa:** Kuning
+  - 🔵 **Rabu:** Biru Muda
+  - 🟣 **Kamis:** Ungu
+  - 🩷 **Jumat:** Pink
+  - 🟢 **Sabtu & Minggu:** Hijau
+- **Grid Kalender (365/366 Hari):**
+  - **Lingkaran/Blok Berwarna:** Posisi tanggal **hari ini**.
+  - **Angka/Titik Hijau:** Akhir pekan (Sabtu & Minggu).
+  - **Abu-abu Terang vs Redup:** Membedakan hari yang belum lewat dan sudah lewat *(terbalik jika **Invert Warna** aktif)*.
+  - **Titik Biru Kecil:** Tanggal yang memiliki jadwal dari **Kalender HP**.
+  - **Emoji:** Tanggal spesial yang kamu tambahkan manual.
+- **3 Progress Bar di Bawah:** Menampilkan persentase progres **Minggu** (baris 1), **Bulan** (baris 2), dan **Tahun** (baris 3). Jika mode **Sisa Waktu** aktif, hitungan berubah menjadi sisa hari.
+
+---
+
 ## Cara Update ke Versi Terbaru
 
 Setelah terpasang di HP (minimal v1.3), kamu tidak perlu membuka GitHub secara manual lagi:
