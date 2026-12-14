@@ -225,6 +225,10 @@ object YearProgressRenderer {
             color = Color.WHITE
             style = Paint.Style.FILL
         }
+        val emojiPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = minOf(cellW, cellH) * 0.62f
+            textAlign = Paint.Align.CENTER
+        }
 
         val jan1 = LocalDate.of(today.year, 1, 1)
         val radius = minOf(cellW, cellH) * 0.44f
@@ -242,6 +246,16 @@ object YearProgressRenderer {
             val isPast = date.isBefore(today)
             val isWeekend = date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
             val hasEvent = date in eventDates
+            val customEmoji = config.dateEmojis[date]
+
+            if (!customEmoji.isNullOrBlank()) {
+                if (isToday) {
+                    canvas.drawCircle(cx, cy, radius, todayCirclePaint)
+                }
+                val emojiBaseline = cy - (emojiPaint.descent() + emojiPaint.ascent()) / 2f
+                canvas.drawText(customEmoji, cx, emojiBaseline, emojiPaint)
+                continue
+            }
 
             when (config.gridMode) {
                 GridMode.NUMBERS -> {

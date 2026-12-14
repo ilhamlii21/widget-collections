@@ -19,7 +19,8 @@ data class WidgetConfig(
     val timeMode: TimeMode = TimeMode.PASSED,
     val calendarSyncEnabled: Boolean = false,
     val invertColors: Boolean = false,
-    val heatmapLevels: Map<LocalDate, Int> = emptyMap()
+    val heatmapLevels: Map<LocalDate, Int> = emptyMap(),
+    val dateEmojis: Map<LocalDate, String> = emptyMap()
 )
 
 object WidgetPrefs {
@@ -29,6 +30,7 @@ object WidgetPrefs {
     private const val KEY_CALENDAR_SYNC = "calendar_sync_enabled"
     private const val KEY_INVERT_COLORS = "invert_colors"
     private const val KEY_HEATMAP_PREFIX = "heatmap_"
+    private const val KEY_EMOJI_PREFIX = "emoji_"
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -47,12 +49,19 @@ object WidgetPrefs {
         val invertColors = p.getBoolean(KEY_INVERT_COLORS, false)
 
         val yearPrefix = "$KEY_HEATMAP_PREFIX$year-"
+        val emojiPrefix = "$KEY_EMOJI_PREFIX$year-"
         val heatmap = mutableMapOf<LocalDate, Int>()
+        val emojis = mutableMapOf<LocalDate, String>()
         for ((key, value) in p.all) {
             if (key.startsWith(yearPrefix) && value is Int && value > 0) {
                 val dateStr = key.removePrefix(KEY_HEATMAP_PREFIX)
                 runCatching { LocalDate.parse(dateStr) }.getOrNull()?.let { date ->
                     heatmap[date] = value.coerceIn(1, 4)
+                }
+            } else if (key.startsWith(emojiPrefix) && value is String && value.isNotBlank()) {
+                val dateStr = key.removePrefix(KEY_EMOJI_PREFIX)
+                runCatching { LocalDate.parse(dateStr) }.getOrNull()?.let { date ->
+                    emojis[date] = value
                 }
             }
         }
@@ -62,8 +71,22 @@ object WidgetPrefs {
             timeMode = timeMode,
             calendarSyncEnabled = calendarSync,
             invertColors = invertColors,
-            heatmapLevels = heatmap
+            heatmapLevels = heatmap,
+            dateEmojis = emojis.toSortedMap()
         )
+    }
+
+    fun setDateEmoji(context: Context, date: LocalDate, emoji: String) {
+        val clean = emoji.trim()
+        if (clean.isEmpty()) {
+            removeDateEmoji(context, date)
+        } else {
+            prefs(context).edit().putString("$KEY_EMOJI_PREFIX$date", clean).apply()
+        }
+    }
+
+    fun removeDateEmoji(context: Context, date: LocalDate) {
+        prefs(context).edit().remove("$KEY_EMOJI_PREFIX$date").apply()
     }
 
     fun setGridMode(context: Context, mode: GridMode) {

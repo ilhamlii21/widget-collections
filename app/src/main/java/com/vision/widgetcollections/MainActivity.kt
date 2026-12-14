@@ -1,6 +1,7 @@
 package com.vision.widgetcollections
 
 import android.Manifest
+import android.app.DatePickerDialog
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
@@ -9,6 +10,7 @@ import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -56,6 +58,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvUpdateDesc: TextView
     private lateinit var btnDownloadUpdate: TextView
     private lateinit var btnCheckUpdate: TextView
+    private lateinit var btnPickEmojiDate: TextView
+    private lateinit var etEmojiInput: EditText
+    private lateinit var btnSaveEmoji: TextView
+    private lateinit var quickEmojiContainer: LinearLayout
+    private lateinit var emojiListContainer: LinearLayout
+    private var selectedEmojiDate: LocalDate = LocalDate.now()
     private var pendingRelease: ReleaseInfo? = null
 
     private val requestCalendarPermission = registerForActivityResult(
@@ -110,6 +118,11 @@ class MainActivity : AppCompatActivity() {
         tvUpdateDesc = findViewById(R.id.tvUpdateDesc)
         btnDownloadUpdate = findViewById(R.id.btnDownloadUpdate)
         btnCheckUpdate = findViewById(R.id.btnCheckUpdate)
+        btnPickEmojiDate = findViewById(R.id.btnPickEmojiDate)
+        etEmojiInput = findViewById(R.id.etEmojiInput)
+        btnSaveEmoji = findViewById(R.id.btnSaveEmoji)
+        quickEmojiContainer = findViewById(R.id.quickEmojiContainer)
+        emojiListContainer = findViewById(R.id.emojiListContainer)
 
         val initialConfig = WidgetPrefs.loadConfig(this)
         switchInvertColors.isChecked = initialConfig.invertColors
@@ -166,6 +179,34 @@ class MainActivity : AppCompatActivity() {
         btnRefreshWidget.setOnClickListener {
             refreshAll()
             Toast.makeText(this, "Widget disinkronkan", Toast.LENGTH_SHORT).show()
+        }
+
+        setupQuickEmojiChips()
+        updateSelectedEmojiDateLabel()
+
+        btnPickEmojiDate.setOnClickListener {
+            DatePickerDialog(
+                this,
+                { _, year, month, dayOfMonth ->
+                    selectedEmojiDate = LocalDate.of(year, month + 1, dayOfMonth)
+                    updateSelectedEmojiDateLabel()
+                },
+                selectedEmojiDate.year,
+                selectedEmojiDate.monthValue - 1,
+                selectedEmojiDate.dayOfMonth
+            ).show()
+        }
+
+        btnSaveEmoji.setOnClickListener {
+            val emoji = etEmojiInput.text?.toString()?.trim().orEmpty()
+            if (emoji.isEmpty()) {
+                Toast.makeText(this, "Masukkan atau pilih emoji dulu", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            WidgetPrefs.setDateEmoji(this, selectedEmojiDate, emoji)
+            etEmojiInput.setText("")
+            Toast.makeText(this, "Emoji $emoji disimpan untuk $selectedEmojiDate", Toast.LENGTH_SHORT).show()
+            refreshAll()
         }
 
         btnCheckUpdate.setOnClickListener {
@@ -276,6 +317,9 @@ class MainActivity : AppCompatActivity() {
         // Update Time Mode chips
         updateTimeChips(config.timeMode)
 
+        // Update Saved Emoji Dates list
+        renderEmojiList(config.dateEmojis)
+
         // Heatmap card & calendar subtitle
         val todayLevel = WidgetPrefs.getHeatmapToday(this, today)
         tvHeatmapStatus.text = "Level $todayLevel / 4 hari ini • Tap untuk catat"
@@ -383,5 +427,93 @@ class MainActivity : AppCompatActivity() {
 
         chipTimeRemaining.setBackgroundResource(if (!passedActive) R.drawable.bg_pill_black else R.drawable.bg_pill_white)
         chipTimeRemaining.setTextColor(if (!passedActive) Color.WHITE else Color.parseColor("#14151A"))
+    }
+
+    private fun updateSelectedEmojiDateLabel() {
+        val fmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+        btnPickEmojiDate.text = selectedEmojiDate.format(fmt)
+    }
+
+    private fun setupQuickEmojiChips() {
+        quickEmojiContainer.removeAllViews()
+        val presets = listOf("🎂", "🎄", "✈️", "❤️", "🏆", "⚡", "🎉")
+        val density = resources.displayMetrics.density
+        presets.forEachIndexed { idx, emoji ->
+            val chip = TextView(this).apply {
+                text = emoji
+                textSize = 16f
+                gravity = Gravity.CENTER
+                setBackgroundResource(R.drawable.bg_pill_white)
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    (36 * density).toInt(),
+                    1f
+                ).apply {
+                    if (idx < presets.lastIndex) marginEnd = (6 * density).toInt()
+                }
+                setOnClickListener {
+                    etEmojiInput.setText(emoji)
+                    etEmojiInput.setSelection(emoji.length)
+                }
+            }
+            quickEmojiContainer.addView(chip)
+        }
+    }
+
+    private fun renderEmojiList(dateEmojis: Map<LocalDate, String>) {
+        emojiListContainer.removeAllViews()
+        val density = resources.displayMetrics.density
+        if (dateEmojis.isEmpty()) {
+            val emptyTv = TextView(this).apply {
+                text = "Belum ada emoji tanggal yang disimpan."
+                textSize = 12f
+                setTextColor(Color.parseColor("#9CA3AF"))
+                setPadding(0, (4 * density).toInt(), 0, 0)
+            }
+            emojiListContainer.addView(emptyTv)
+            return
+        }
+
+        val fmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+        for ((date, emoji) in dateEmojis) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setBackgroundResource(R.drawable.bg_pill_white)
+                val padH = (12 * density).toInt()
+                val padV = (8 * density).toInt()
+                setPadding(padH, padV, padH, padV)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = (6 * density).toInt()
+                }
+            }
+
+            val tvInfo = TextView(this).apply {
+                text = "$emoji   ${date.format(fmt)}"
+                textSize = 13f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor("#14151A"))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+
+            val btnDel = TextView(this).apply {
+                text = "Hapus"
+                textSize = 11f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor("#EF4444"))
+                setPadding((8 * density).toInt(), (4 * density).toInt(), (4 * density).toInt(), (4 * density).toInt())
+                setOnClickListener {
+                    WidgetPrefs.removeDateEmoji(this@MainActivity, date)
+                    refreshAll()
+                }
+            }
+
+            row.addView(tvInfo)
+            row.addView(btnDel)
+            emojiListContainer.addView(row)
+        }
     }
 }
