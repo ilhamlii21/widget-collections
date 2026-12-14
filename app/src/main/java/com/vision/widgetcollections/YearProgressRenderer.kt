@@ -219,11 +219,16 @@ object YearProgressRenderer {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val todayCirclePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#EF4444")
+            color = todayDayColor
             style = Paint.Style.FILL
         }
+        val todayTextColor = if (today.dayOfWeek == DayOfWeek.TUESDAY || today.dayOfWeek == DayOfWeek.WEDNESDAY) {
+            Color.parseColor("#14151A")
+        } else {
+            Color.WHITE
+        }
         val todayTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
+            color = todayTextColor
             textSize = dayTextSize
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -262,7 +267,7 @@ object YearProgressRenderer {
             }
         }
         val todayBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#EF4444")
+            color = todayDayColor
             style = Paint.Style.STROKE
             strokeWidth = (minOf(cellW, cellH) * 0.10f).coerceAtLeast(2.5f)
         }
@@ -273,21 +278,6 @@ object YearProgressRenderer {
         val emojiPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = minOf(cellW, cellH) * 0.62f
             textAlign = Paint.Align.CENTER
-        }
-
-        val dayTextPaints = DayOfWeek.entries.associateWith { dow ->
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = dayOfWeekColor(dow)
-                textSize = dayTextSize
-                textAlign = Paint.Align.CENTER
-                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            }
-        }
-        val dayDotPaints = DayOfWeek.entries.associateWith { dow ->
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = dayOfWeekColor(dow)
-                style = Paint.Style.FILL
-            }
         }
 
         val jan1 = LocalDate.of(today.year, 1, 1)
@@ -304,9 +294,9 @@ object YearProgressRenderer {
 
             val isToday = date == today
             val isPast = date.isBefore(today)
+            val isWeekend = date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
             val hasEvent = date in eventDates
             val customEmoji = config.dateEmojis[date]
-            val isHighlightedDay = if (invert) isPast else !isPast
 
             if (!customEmoji.isNullOrBlank()) {
                 if (isToday) {
@@ -325,8 +315,14 @@ object YearProgressRenderer {
                             canvas.drawCircle(cx, cy, radius, todayCirclePaint)
                             todayTextPaint
                         }
-                        isHighlightedDay -> dayTextPaints[date.dayOfWeek] ?: futurePaint
-                        else -> pastPaint
+                        invert -> when {
+                            isPast && isWeekend -> weekendPaint
+                            isPast -> futurePaint
+                            else -> pastPaint
+                        }
+                        isWeekend && !isPast -> weekendPaint
+                        isPast -> pastPaint
+                        else -> futurePaint
                     }
                     val textBaseline = cy - (paintToUse.descent() + paintToUse.ascent()) / 2f
                     canvas.drawText(label, cx, textBaseline, paintToUse)
@@ -343,9 +339,15 @@ object YearProgressRenderer {
                         else -> minOf(cellW, cellH) * 0.19f
                     }
                     val dotPaint = when {
-                        isToday -> if (invert) whiteFillPaint else todayCirclePaint
-                        isHighlightedDay -> dayDotPaints[date.dayOfWeek] ?: dotFuturePaint
-                        else -> dotPastPaint
+                        isToday -> todayCirclePaint
+                        invert -> when {
+                            isPast && isWeekend -> dotWeekendPaint
+                            isPast -> dotFuturePaint
+                            else -> dotPastPaint
+                        }
+                        isWeekend && !isPast -> dotWeekendPaint
+                        isPast -> dotPastPaint
+                        else -> dotFuturePaint
                     }
                     canvas.drawCircle(cx, cy, dotR, dotPaint)
                     if (hasEvent) {
