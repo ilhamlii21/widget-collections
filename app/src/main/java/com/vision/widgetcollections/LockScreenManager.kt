@@ -90,7 +90,9 @@ object LockScreenManager {
             today = today,
             config = config,
             eventDates = eventDates,
-            cardAlpha = alpha
+            cardAlpha = alpha,
+            minimalGridOnly = true,
+            lightText = config.lockLightText
         )
 
         val left = (widthPx - widgetW) / 2f

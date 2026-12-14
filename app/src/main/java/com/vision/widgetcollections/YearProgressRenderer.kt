@@ -69,7 +69,9 @@ object YearProgressRenderer {
         today: LocalDate = LocalDate.now(),
         config: WidgetConfig = WidgetConfig(),
         eventDates: Set<LocalDate> = emptySet(),
-        cardAlpha: Int = 235
+        cardAlpha: Int = 235,
+        minimalGridOnly: Boolean = false,
+        lightText: Boolean = false
     ): Bitmap {
         val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -98,59 +100,62 @@ object YearProgressRenderer {
             canvas.drawRoundRect(bgRect, 52f, 52f, borderPaint)
         }
 
-        // 2. Top Header: Tahun dinamis (kiri) & 3 rasio Minggu / Bulan / Tahun (kanan)
-        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = baseUnit * 0.056f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-        val titleY = padY + titlePaint.textSize * 0.85f
-        canvas.drawText(stats.year.toString(), padX, titleY, titlePaint)
+        // 2. Top Header (hidden in minimalGridOnly mode for Lock Screen)
+        var titleY = padY
+        if (!minimalGridOnly) {
+            val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = baseUnit * 0.056f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            titleY = padY + titlePaint.textSize * 0.85f
+            canvas.drawText(stats.year.toString(), padX, titleY, titlePaint)
 
-        val ratioNumPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#EF4444")
-            textSize = baseUnit * 0.042f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-        val ratioDenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#8E95A2")
-            textSize = baseUnit * 0.038f
-        }
+            val ratioNumPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#EF4444")
+                textSize = baseUnit * 0.042f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val ratioDenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#8E95A2")
+                textSize = baseUnit * 0.038f
+            }
 
-        val isRemaining = config.timeMode == TimeMode.REMAINING
-        val ratios = if (isRemaining) {
-            listOf(
-                "${stats.weekDaysLeft}" to "/7",
-                "${stats.monthDaysLeft}" to "/${stats.totalDaysInMonth}",
-                "${stats.yearDaysLeft}" to "/${stats.totalDaysInYear}"
-            )
-        } else {
-            listOf(
-                "${stats.dayOfWeek}" to "/7",
-                "${stats.dayOfMonth}" to "/${stats.totalDaysInMonth}",
-                "${stats.dayOfYear}" to "/${stats.totalDaysInYear}"
-            )
-        }
+            val isRemaining = config.timeMode == TimeMode.REMAINING
+            val ratios = if (isRemaining) {
+                listOf(
+                    "${stats.weekDaysLeft}" to "/7",
+                    "${stats.monthDaysLeft}" to "/${stats.totalDaysInMonth}",
+                    "${stats.yearDaysLeft}" to "/${stats.totalDaysInYear}"
+                )
+            } else {
+                listOf(
+                    "${stats.dayOfWeek}" to "/7",
+                    "${stats.dayOfMonth}" to "/${stats.totalDaysInMonth}",
+                    "${stats.dayOfYear}" to "/${stats.totalDaysInYear}"
+                )
+            }
 
-        val ratioGap = baseUnit * 0.034f
-        val totalRatiosW = ratios.sumOf { (num, den) ->
-            (ratioNumPaint.measureText(num) + ratioDenPaint.measureText(den)).toDouble()
-        }.toFloat() + ratioGap * (ratios.size - 1)
+            val ratioGap = baseUnit * 0.034f
+            val totalRatiosW = ratios.sumOf { (num, den) ->
+                (ratioNumPaint.measureText(num) + ratioDenPaint.measureText(den)).toDouble()
+            }.toFloat() + ratioGap * (ratios.size - 1)
 
-        var rx = widthPx - padX - totalRatiosW
-        ratios.forEachIndexed { index, (num, den) ->
-            rx = drawSegment(canvas, num, rx, titleY, ratioNumPaint)
-            rx = drawSegment(canvas, den, rx, titleY, ratioDenPaint)
-            if (index < ratios.lastIndex) rx += ratioGap
+            var rx = widthPx - padX - totalRatiosW
+            ratios.forEachIndexed { index, (num, den) ->
+                rx = drawSegment(canvas, num, rx, titleY, ratioNumPaint)
+                rx = drawSegment(canvas, den, rx, titleY, ratioDenPaint)
+                if (index < ratios.lastIndex) rx += ratioGap
+            }
         }
 
         // 3. Layout area untuk Grid (tengah) & 3 Progress Bar (bawah)
-        val barsHeight = baseUnit * 0.145f
+        val barsHeight = if (minimalGridOnly) 0f else baseUnit * 0.145f
         val barsBottom = heightPx - padY * 0.70f
         val barsTop = barsBottom - barsHeight
 
-        val gridTop = titleY + baseUnit * 0.036f
-        val gridBottom = barsTop - baseUnit * 0.025f
+        val gridTop = if (minimalGridOnly) padY * 0.85f else titleY + baseUnit * 0.036f
+        val gridBottom = if (minimalGridOnly) heightPx - padY * 0.85f else barsTop - baseUnit * 0.025f
         val gridLeft = padX
         val gridRight = widthPx - padX
 
@@ -163,17 +168,17 @@ object YearProgressRenderer {
 
         val dayTextSize = minOf(cellW, cellH) * 0.49f
         val pastPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#3A3F4B")
+            color = if (lightText) Color.parseColor("#99FFFFFF") else Color.parseColor("#3A3F4B")
             textSize = dayTextSize
             textAlign = Paint.Align.CENTER
         }
         val futurePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#D1D5DB")
+            color = if (lightText) Color.WHITE else Color.parseColor("#D1D5DB")
             textSize = dayTextSize
             textAlign = Paint.Align.CENTER
         }
         val weekendPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#22C55E")
+            color = if (lightText) Color.parseColor("#4ADE80") else Color.parseColor("#22C55E")
             textSize = dayTextSize
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -198,19 +203,19 @@ object YearProgressRenderer {
             strokeWidth = (minOf(cellW, cellH) * 0.08f).coerceAtLeast(2f)
         }
         val dotFuturePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#9CA3AF")
+            color = if (lightText) Color.WHITE else Color.parseColor("#9CA3AF")
             style = Paint.Style.FILL
         }
         val dotPastPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#3A3F4B")
+            color = if (lightText) Color.parseColor("#80FFFFFF") else Color.parseColor("#3A3F4B")
             style = Paint.Style.FILL
         }
         val dotWeekendPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#22C55E")
+            color = if (lightText) Color.parseColor("#4ADE80") else Color.parseColor("#22C55E")
             style = Paint.Style.FILL
         }
         val heatmapPaints = listOf(
-            Color.parseColor("#242833"),
+            if (lightText) Color.parseColor("#4DFFFFFF") else Color.parseColor("#242833"),
             Color.parseColor("#14532D"),
             Color.parseColor("#15803D"),
             Color.parseColor("#22C55E"),
@@ -343,56 +348,59 @@ object YearProgressRenderer {
             }
         }
 
-        // 4. Bagian Bawah: Persentase (kiri) + Progress Bar (kanan) untuk Minggu, Bulan, Tahun
-        val pctPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#EF4444")
-            textSize = baseUnit * 0.036f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#3A3F4B")
-            style = Paint.Style.FILL
-        }
-        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#22C55E")
-            style = Paint.Style.FILL
-        }
+        // 4. Bagian Bawah: Persentase (kiri) + Progress Bar (kanan) — disembunyikan di Lock Screen
+        if (!minimalGridOnly) {
+            val pctPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#EF4444")
+                textSize = baseUnit * 0.036f
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            }
+            val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#3A3F4B")
+                style = Paint.Style.FILL
+            }
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.parseColor("#22C55E")
+                style = Paint.Style.FILL
+            }
 
-        val progressRows = if (isRemaining) {
-            listOf(
-                (100 - stats.weekPercent) to (stats.weekDaysLeft.toFloat() / 7f),
-                (100 - stats.monthPercent) to (stats.monthDaysLeft.toFloat() / stats.totalDaysInMonth.toFloat()),
-                (100 - stats.yearPercent) to (stats.yearDaysLeft.toFloat() / stats.totalDaysInYear.toFloat())
-            )
-        } else {
-            listOf(
-                stats.weekPercent to (stats.dayOfWeek.toFloat() / 7f),
-                stats.monthPercent to (stats.dayOfMonth.toFloat() / stats.totalDaysInMonth.toFloat()),
-                stats.yearPercent to (stats.dayOfYear.toFloat() / stats.totalDaysInYear.toFloat())
-            )
-        }
+            val isRemaining = config.timeMode == TimeMode.REMAINING
+            val progressRows = if (isRemaining) {
+                listOf(
+                    (100 - stats.weekPercent) to (stats.weekDaysLeft.toFloat() / 7f),
+                    (100 - stats.monthPercent) to (stats.monthDaysLeft.toFloat() / stats.totalDaysInMonth.toFloat()),
+                    (100 - stats.yearPercent) to (stats.yearDaysLeft.toFloat() / stats.totalDaysInYear.toFloat())
+                )
+            } else {
+                listOf(
+                    stats.weekPercent to (stats.dayOfWeek.toFloat() / 7f),
+                    stats.monthPercent to (stats.dayOfMonth.toFloat() / stats.totalDaysInMonth.toFloat()),
+                    stats.yearPercent to (stats.dayOfYear.toFloat() / stats.totalDaysInYear.toFloat())
+                )
+            }
 
-        val labelSlotW = pctPaint.measureText("100 %") + baseUnit * 0.025f
-        val barLeft = padX + labelSlotW
-        val barRight = widthPx - padX
-        val barWidth = barRight - barLeft
-        val barThickness = (baseUnit * 0.013f).coerceAtLeast(5f)
-        val rowH = barsHeight / progressRows.size
+            val labelSlotW = pctPaint.measureText("100 %") + baseUnit * 0.025f
+            val barLeft = padX + labelSlotW
+            val barRight = widthPx - padX
+            val barWidth = barRight - barLeft
+            val barThickness = (baseUnit * 0.013f).coerceAtLeast(5f)
+            val rowH = barsHeight / progressRows.size
 
-        progressRows.forEachIndexed { index, (percent, fraction) ->
-            val cy = barsTop + index * rowH + rowH / 2f
-            val textBaseline = cy - (pctPaint.descent() + pctPaint.ascent()) / 2f
-            canvas.drawText("$percent %", padX, textBaseline, pctPaint)
+            progressRows.forEachIndexed { index, (percent, fraction) ->
+                val cy = barsTop + index * rowH + rowH / 2f
+                val textBaseline = cy - (pctPaint.descent() + pctPaint.ascent()) / 2f
+                canvas.drawText("$percent %", padX, textBaseline, pctPaint)
 
-            val trackRect = RectF(barLeft, cy - barThickness / 2f, barRight, cy + barThickness / 2f)
-            val corner = barThickness / 2f
-            canvas.drawRoundRect(trackRect, corner, corner, trackPaint)
+                val trackRect = RectF(barLeft, cy - barThickness / 2f, barRight, cy + barThickness / 2f)
+                val corner = barThickness / 2f
+                canvas.drawRoundRect(trackRect, corner, corner, trackPaint)
 
-            val clamped = fraction.coerceIn(0f, 1f)
-            if (clamped > 0f) {
-                val fillRight = (barLeft + barWidth * clamped).coerceAtLeast(barLeft + barThickness)
-                val fillRect = RectF(barLeft, cy - barThickness / 2f, fillRight, cy + barThickness / 2f)
-                canvas.drawRoundRect(fillRect, corner, corner, fillPaint)
+                val clamped = fraction.coerceIn(0f, 1f)
+                if (clamped > 0f) {
+                    val fillRight = (barLeft + barWidth * clamped).coerceAtLeast(barLeft + barThickness)
+                    val fillRect = RectF(barLeft, cy - barThickness / 2f, fillRight, cy + barThickness / 2f)
+                    canvas.drawRoundRect(fillRect, corner, corner, fillPaint)
+                }
             }
         }
 

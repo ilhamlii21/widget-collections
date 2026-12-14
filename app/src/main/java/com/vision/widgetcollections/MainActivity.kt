@@ -74,6 +74,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var seekLockOpacity: SeekBar
     private lateinit var tvLockPosLabel: TextView
     private lateinit var seekLockPos: SeekBar
+    private lateinit var switchLockLightText: MaterialSwitch
     private lateinit var btnApplyLockScreen: TextView
     private var selectedEmojiDate: LocalDate = LocalDate.now()
     private var pendingRelease: ReleaseInfo? = null
@@ -158,6 +159,7 @@ class MainActivity : AppCompatActivity() {
         seekLockOpacity = findViewById(R.id.seekLockOpacity)
         tvLockPosLabel = findViewById(R.id.tvLockPosLabel)
         seekLockPos = findViewById(R.id.seekLockPos)
+        switchLockLightText = findViewById(R.id.switchLockLightText)
         btnApplyLockScreen = findViewById(R.id.btnApplyLockScreen)
 
         val initialConfig = WidgetPrefs.loadConfig(this)
@@ -165,6 +167,7 @@ class MainActivity : AppCompatActivity() {
         switchCalendarSync.isChecked =
             initialConfig.calendarSyncEnabled && CalendarRepository.hasCalendarPermission(this)
         switchLockScreen.isChecked = initialConfig.lockScreenEnabled
+        switchLockLightText.isChecked = initialConfig.lockLightText
         seekLockOpacity.progress = initialConfig.lockBgOpacity
         seekLockPos.progress = (initialConfig.lockVerticalPercent - 18).coerceIn(0, 40)
 
@@ -251,6 +254,11 @@ class MainActivity : AppCompatActivity() {
         switchLockScreen.setOnCheckedChangeListener { _, isChecked ->
             WidgetPrefs.setLockScreenEnabled(this, isChecked)
             refreshAll()
+        }
+
+        switchLockLightText.setOnCheckedChangeListener { _, isChecked ->
+            WidgetPrefs.setLockLightText(this, isChecked)
+            refreshLockPreviewOnly()
         }
 
         btnPickLockPhoto.setOnClickListener {

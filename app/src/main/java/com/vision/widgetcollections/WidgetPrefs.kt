@@ -23,7 +23,8 @@ data class WidgetConfig(
     val dateEmojis: Map<LocalDate, String> = emptyMap(),
     val lockScreenEnabled: Boolean = false,
     val lockBgOpacity: Int = 45,
-    val lockVerticalPercent: Int = 34
+    val lockVerticalPercent: Int = 34,
+    val lockLightText: Boolean = true
 )
 
 object WidgetPrefs {
@@ -37,6 +38,7 @@ object WidgetPrefs {
     private const val KEY_LOCK_ENABLED = "lock_screen_enabled"
     private const val KEY_LOCK_OPACITY = "lock_bg_opacity"
     private const val KEY_LOCK_VERTICAL = "lock_vertical_percent"
+    private const val KEY_LOCK_LIGHT_TEXT = "lock_light_text"
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -81,8 +83,13 @@ object WidgetPrefs {
             dateEmojis = emojis.toSortedMap(),
             lockScreenEnabled = p.getBoolean(KEY_LOCK_ENABLED, false),
             lockBgOpacity = p.getInt(KEY_LOCK_OPACITY, 45).coerceIn(0, 100),
-            lockVerticalPercent = p.getInt(KEY_LOCK_VERTICAL, 34).coerceIn(18, 58)
+            lockVerticalPercent = p.getInt(KEY_LOCK_VERTICAL, 34).coerceIn(18, 58),
+            lockLightText = p.getBoolean(KEY_LOCK_LIGHT_TEXT, true)
         )
+    }
+
+    fun setLockLightText(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_LOCK_LIGHT_TEXT, enabled).apply()
     }
 
     fun setLockScreenEnabled(context: Context, enabled: Boolean) {
