@@ -8,6 +8,8 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.widget.EditText
@@ -29,6 +31,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
+import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
@@ -85,6 +88,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var navTabs: List<Pair<TextView, LinearLayout>>
     private var selectedEmojiDate: LocalDate = LocalDate.now()
     private var pendingRelease: ReleaseInfo? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val lockSyncExecutor = Executors.newSingleThreadExecutor()
+    private val lockSyncRunnable = Runnable {
+        if (WidgetPrefs.loadConfig(this).lockScreenEnabled) {
+            val appCtx = applicationContext
+            lockSyncExecutor.execute {
+                LockScreenManager.applyToLockScreen(appCtx)
+            }
+        }
+    }
 
     private val pickLockPhotoLauncher = registerForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -281,6 +294,7 @@ class MainActivity : AppCompatActivity() {
         switchLockLightText.setOnCheckedChangeListener { _, isChecked ->
             WidgetPrefs.setLockLightText(this, isChecked)
             refreshLockPreviewOnly()
+            scheduleLockScreenAutoSync()
         }
 
         btnPickLockPhoto.setOnClickListener {
@@ -303,7 +317,9 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {
+                scheduleLockScreenAutoSync()
+            }
         })
 
         seekLockPos.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -314,7 +330,9 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {
+                scheduleLockScreenAutoSync()
+            }
         })
 
         seekLockHoriz.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -325,7 +343,9 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {
+                scheduleLockScreenAutoSync()
+            }
         })
 
         seekLockZoom.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -336,7 +356,9 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {
+                scheduleLockScreenAutoSync()
+            }
         })
 
         btnApplyLockScreen.setOnClickListener {
@@ -380,8 +402,13 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-        refreshAll()
+        refreshAll(syncLockScreen = false)
         checkGithubUpdates(manual = false)
+    }
+
+    override fun onDestroy() {
+        mainHandler.removeCallbacks(lockSyncRunnable)
+        super.onDestroy()
     }
 
     private fun checkGithubUpdates(manual: Boolean) {
@@ -418,7 +445,14 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun refreshAll() {
+    private fun scheduleLockScreenAutoSync() {
+        mainHandler.removeCallbacks(lockSyncRunnable)
+        if (WidgetPrefs.loadConfig(this).lockScreenEnabled) {
+            mainHandler.postDelayed(lockSyncRunnable, 400L)
+        }
+    }
+
+    private fun refreshAll(syncLockScreen: Boolean = true) {
         val today = LocalDate.now()
         val stats = YearProgressRenderer.computeStats(today)
         val config = WidgetPrefs.loadConfig(this, today.year)
@@ -497,6 +531,10 @@ class MainActivity : AppCompatActivity() {
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
                 }
             )
+        }
+
+        if (syncLockScreen && config.lockScreenEnabled) {
+            scheduleLockScreenAutoSync()
         }
     }
 
