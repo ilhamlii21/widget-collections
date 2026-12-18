@@ -435,15 +435,30 @@ object YearProgressRenderer {
                 val textBaseline = cy - (pctPaint.descent() + pctPaint.ascent()) / 2f
                 canvas.drawText("$percent %", padX, textBaseline, pctPaint)
 
-                val trackRect = RectF(barLeft, cy - barThickness / 2f, barRight, cy + barThickness / 2f)
                 val corner = barThickness / 2f
-                canvas.drawRoundRect(trackRect, corner, corner, trackPaint)
+                if (index == 0) {
+                    val segmentCount = 7
+                    val segmentGap = (barThickness * 0.55f).coerceAtLeast(3f)
+                    val segmentWidth = (barWidth - segmentGap * (segmentCount - 1)) / segmentCount
+                    val filledSegments = if (isRemaining) stats.weekDaysLeft else stats.dayOfWeek
 
-                val clamped = fraction.coerceIn(0f, 1f)
-                if (clamped > 0f) {
-                    val fillRight = (barLeft + barWidth * clamped).coerceAtLeast(barLeft + barThickness)
-                    val fillRect = RectF(barLeft, cy - barThickness / 2f, fillRight, cy + barThickness / 2f)
-                    canvas.drawRoundRect(fillRect, corner, corner, if (index == 0) weekFillPaint else fillPaint)
+                    for (seg in 0 until segmentCount) {
+                        val segLeft = barLeft + seg * (segmentWidth + segmentGap)
+                        val segRight = segLeft + segmentWidth
+                        val segRect = RectF(segLeft, cy - barThickness / 2f, segRight, cy + barThickness / 2f)
+                        val segPaint = if (seg < filledSegments) weekFillPaint else trackPaint
+                        canvas.drawRoundRect(segRect, corner, corner, segPaint)
+                    }
+                } else {
+                    val trackRect = RectF(barLeft, cy - barThickness / 2f, barRight, cy + barThickness / 2f)
+                    canvas.drawRoundRect(trackRect, corner, corner, trackPaint)
+
+                    val clamped = fraction.coerceIn(0f, 1f)
+                    if (clamped > 0f) {
+                        val fillRight = (barLeft + barWidth * clamped).coerceAtLeast(barLeft + barThickness)
+                        val fillRect = RectF(barLeft, cy - barThickness / 2f, fillRight, cy + barThickness / 2f)
+                        canvas.drawRoundRect(fillRect, corner, corner, fillPaint)
+                    }
                 }
             }
         }
